@@ -42,7 +42,7 @@ if (line.length === 0) {
   die("the entry is blank — entry.txt must hold one non-empty line");
 }
 if (line.includes("\n") || line.includes("\r")) {
-  die("the entry must be exactly one line — remove any embedded line break first");
+  die("the entry must be exactly one line (no embedded newline or carriage return — split it into a single line first)");
 }
 if (line.length > MAX_CHARS) {
   die(`the entry is ${line.length} characters, over the ${MAX_CHARS}-character limit`);
