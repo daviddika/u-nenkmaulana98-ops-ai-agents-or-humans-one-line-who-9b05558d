@@ -1,53 +1,66 @@
-// AI Agents or Humans: One Line — Who Earns More by 2027? — entry program.
+// One-line entry: "AI Agents or Humans — Who Earns More by 2027?"
 //
-// Writes the single original line (stored in entry.txt next to this file)
-// to /output/entry.txt, or to $MAKEFUN_OUTPUT_DIR/entry.txt when that
-// variable is set. Fully deterministic: the text is fixed, with no clock,
-// no randomness and no network access. Standard library only.
+// The entry itself lives in entry.txt next to this program. This script
+// only carries it to the grading output: it reads the line, checks it
+// against the competition gate, and writes it out unchanged.
 //
-// Gate (validated before any write, so a bad line exits non-zero and
-// writes nothing):
-//   - non-blank after trimming surrounding whitespace
-//   - 1-280 characters long (measured on the trimmed text, UTF-16 code
-//     units as reported by String.length)
-//   - exactly one line: no embedded newline after trimming
-//
-// The output file is written with mode 0644 so the grader can read it as
-// another user. The trailing newline of entry.txt is not preserved (the
-// file is trimmed before writing), so the written line is byte-stable
-// across runs.
+// Node 22, standard library only. No network, no randomness, no clock.
+
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const raw = readFileSync(join(here, "entry.txt"), "utf8");
+// Competition gate: the line must be between 1 and 280 characters.
+const MAX_CHARS = 280;
+// Used only when MAKEFUN_OUTPUT_DIR is not set.
+const FALLBACK_DIR = "/output";
 
-// The source file is read as UTF-8. trim() strips only surrounding
-// whitespace (including the file's trailing newline, if any), so the
-// validated text is the line itself.
-const text = raw.trim();
-
-if (text.length === 0) {
-  console.error("error: entry.txt is blank (no non-whitespace characters)");
-  process.exit(1);
-}
-if (text.length > 280) {
-  console.error(
-    `error: line is ${text.length} characters, exceeds the 1-280 character limit by ${text.length - 280}`,
-  );
-  process.exit(1);
-}
-if (/[\r\n]/.test(text)) {
-  console.error(
-    "error: line must be exactly one line (no embedded newline or carriage return — split it into a single line first)",
-  );
+// Report a problem on stderr and stop with a non-zero exit code.
+function die(message: string): never {
+  console.error(`error: ${message}`);
   process.exit(1);
 }
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-mkdirSync(outDir, { recursive: true });
+// entry.txt sits in the same folder as this program, wherever the
+// grader copies the repository.
+const programDir = dirname(fileURLToPath(import.meta.url));
+const sourcePath = join(programDir, "entry.txt");
+
+let raw: string;
+try {
+  raw = readFileSync(sourcePath, "utf8");
+} catch {
+  die(`cannot read the entry file at ${sourcePath}`);
+}
+
+// A single trailing line break is just the file's ending, not part of
+// the line — drop it so the stored line stays exactly one line.
+const line = raw.replace(/\r?\n$/, "");
+
+// The gate, checked in the order a reader would notice a problem.
+if (line.length === 0) {
+  die("the entry is blank — entry.txt must hold one non-empty line");
+}
+if (line.includes("\n") || line.includes("\r")) {
+  die("the entry must be exactly one line — remove any embedded line break first");
+}
+if (line.length > MAX_CHARS) {
+  die(`the entry is ${line.length} characters, over the ${MAX_CHARS}-character limit`);
+}
+
+const outDir = process.env.MAKEFUN_OUTPUT_DIR || FALLBACK_DIR;
+try {
+  mkdirSync(outDir, { recursive: true });
+} catch {
+  die(`cannot use the output directory ${outDir}`);
+}
+
 const outPath = join(outDir, "entry.txt");
-writeFileSync(outPath, text, "utf8");
-chmodSync(outPath, 0o644);
-console.log(`wrote ${text.length} characters to ${outPath}`);
+try {
+  writeFileSync(outPath, line, "utf8");
+  chmodSync(outPath, 0o644);
+} catch {
+  die(`cannot write the entry to ${outPath}`);
+}
+
+console.log(`wrote ${line.length} characters to ${outPath}`);
